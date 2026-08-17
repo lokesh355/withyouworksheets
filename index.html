@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="kn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NLG EDUCATIONS - Kannada Worksheet Generator</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans Kannada', sans-serif; }
+        
+        @media print {
+            .no-print { display: none !important; }
+            .print-area { display: block !important; width: 210mm; height: 297mm; padding: 10mm; }
+            body { background: white; }
+        }
+
+        .worksheet-page {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 15mm;
+            margin: 10px auto;
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .dotted-trace {
+            color: #e2e8f0;
+            -webkit-text-stroke: 1px #cbd5e1;
+            font-size: 3rem;
+            letter-spacing: 5px;
+        }
+
+        .writing-line {
+            border-bottom: 1px dashed #94a3b8;
+            height: 40px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Initial Database ---
+        const initialWords = {
+            "ಸ್ವರಗಳು": ["ಅ", "ಆ", "ಇ", "ಈ", "ಉ", "ಊ", "ಋ", "ಎ", "ಏ", "ಐ", "ಒ", "ಓ", "ಔ", "ಅಂ", "ಅಃ"],
+            "ವ್ಯಂಜನಗಳು": ["ಕ", "ಖ", "ಗ", "ಘ", "ಙ", "ಚ", "ಛ", "ಜ", "ಝ", "ಞ", "ಟ", "ಠ", "ಡ", "ಢ", "ಣ", "ತ", "ಥ", "ದ", "ಧ", "ನ", "ಪ", "ಫ", "ಬ", "ಭ", "ಮ", "ಯ", "ರ", "ಲ", "ವ", "ಶ", "ಷ", "ಸ", "ಹ", "ಳ"],
+            "2 ಅಕ್ಷರದ ಪದಗಳು": ["ಆನೆ", "ಇಲಿ", "ಈಗ", "ಉದ", "ಋಷಿ", "ಎಲೆ", "ಐದು", "ಒಂದು", "ಓಟ", "ಕದ", "ಗಜ", "ಚಯ", "ಜಯ", "ತಳ", "ದಯ", "ನರ", "ಪದ", "ಬಕ", "ಮರ", "ರಥ"],
+            "3 ಅಕ್ಷರದ ಪದಗಳು": ["ಕಮಲ", "ಕನಸು", "ಅರಸ", "ಆಕಾಶ", "ಇನಿತು", "ಉದಯ", "ಎರಡು", "ಒಮ್ಮದ", "ಕವಿತೆ", "ಗಮನ", "ಚಟುವಟಿಕೆ", "ಜನನಿ", "ತಬಲ", "ನಮನ", "ಪವನ"],
+            "ಸಜಾತಿ ಒತ್ತಕ್ಷರ": ["ಅಕ್ಕ", "ಅಪ್ಪ", "ಅಮ್ಮ", "ಅಣ್ಣ", "ತಮ್ಮ", "ಹಣ್ಣು", "ಕಲ್ಲು", "ಬಿಲ್ಲು", "ಹೊನ್ನು", "ನೆನ್ನೆ", "ಬೆಕ್ಕು", "ನಾಯಿ"],
+            "ಬಿಟ್ಟು ಹೋದ ಅಕ್ಷರ": ["ಕ_ಲ", "ಮ_ವು", "ಅ_ಸ", "ಆ_ಶ", "ಇ_ಯ", "ಉ_ಯ", "ಎ_ಡು", "ಒ_ದು", "ಗ_ನ", "ಚ_ಲ"]
+        };
+
+        function App() {
+            const [view, setView] = useState('dashboard');
+            const [selectedModule, setSelectedModule] = useState(null);
+            const [generatedData, setGeneratedData] = useState([]);
+            const [db, setDb] = useState(initialWords);
+            const [settings, setSettings] = useState({ count: 10, tracing: true, answerKey: false });
+
+            // Dashboard Modules
+            const modules = [
+                { id: "ಸ್ವರಗಳು", icon: "ಅ" },
+                { id: "ವ್ಯಂಜನಗಳು", icon: "ಕ" },
+                { id: "2 ಅಕ್ಷರದ ಪದಗಳು", icon: "ಪದ" },
+                { id: "3 ಅಕ್ಷರದ ಪದಗಳು", icon: "ಕಮಲ" },
+                { id: "ಸಜಾತಿ ಒತ್ತಕ್ಷರ", icon: "ಅಮ್ಮ" },
+                { id: "ಬಿಟ್ಟು ಹೋದ ಅಕ್ಷರ", icon: "ಕ_ಲ" }
+            ];
+
+            const generateWorksheet = (module) => {
+                const source = db[module] || [];
+                const shuffled = [...source].sort(() => 0.5 - Math.random());
+                setGeneratedData(shuffled.slice(0, settings.count));
+                setSelectedModule(module);
+                setView('preview');
+            };
+
+            const handlePrint = () => {
+                window.print();
+            };
+
+            const Dashboard = () => (
+                <div className="p-6 max-w-6xl mx-auto">
+                    <header className="text-center mb-10">
+                        <h1 className="text-4xl font-extrabold text-blue-800 mb-2">NLG EDUCATIONS</h1>
+                        <p className="text-xl text-slate-600">ಕನ್ನಡ Worksheet Generator</p>
+                    </header>
+
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                        {modules.map(m => (
+                            <div key={m.id} 
+                                onClick={() => generateWorksheet(m.id)}
+                                className="bg-white p-8 rounded-2xl shadow-sm border-b-4 border-blue-500 hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer text-center">
+                                <div className="text-4xl mb-4 text-blue-200 font-bold">{m.icon}</div>
+                                <div className="text-lg font-bold text-slate-800">{m.id}</div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="mt-12 flex flex-wrap justify-center gap-4 no-print">
+                        <button onClick={() => setView('admin')} className="bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2">
+                             + ಹೊಸ ಪದ ಸೇರಿಸಿ
+                        </button>
+                    </div>
+                </div>
+            );
+
+            const Preview = () => (
+                <div className="flex flex-col items-center py-10 bg-slate-200 min-h-screen">
+                    <div className="no-print mb-6 flex gap-4">
+                        <button onClick={() => setView('dashboard')} className="bg-white text-slate-800 px-6 py-2 rounded-lg font-bold shadow">ಹಿಂದಕ್ಕೆ</button>
+                        <button onClick={handlePrint} className="bg-blue-600 text-white px-8 py-2 rounded-lg font-bold shadow">ಪ್ರಿಂಟ್ / PDF</button>
+                    </div>
+
+                    <div className="worksheet-page print-area shadow-2xl">
+                        {/* A4 Header */}
+                        <div className="border-b-4 border-double border-slate-800 pb-4 mb-8">
+                            <div className="flex justify-between items-center">
+                                <h2 className="text-2xl font-black text-slate-900 tracking-tighter">NLG EDUCATIONS</h2>
+                                <span className="bg-slate-100 px-3 py-1 text-sm font-bold border border-slate-300">KANNADA WORKSHEET</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 mt-6 text-sm">
+                                <div className="border-b border-slate-400">ಹೆಸರು (Name):</div>
+                                <div className="border-b border-slate-400">ದಿನಾಂಕ (Date):</div>
+                                <div className="border-b border-slate-400">ತರಗತಿ (Class):</div>
+                                <div className="border-b border-slate-400">ವಿಷಯ: {selectedModule}</div>
+                            </div>
+                        </div>
+
+                        {/* Content */}
+                        <div className="grid grid-cols-1 gap-y-10">
+                            {generatedData.map((item, idx) => (
+                                <div key={idx} className="flex items-end gap-10">
+                                    <div className="w-1/4">
+                                        <div className="text-4xl font-bold text-slate-800 mb-2">{item}</div>
+                                        <div className="text-xs text-slate-400 uppercase">ನೋಡಿ ಬರೆಯಿರಿ</div>
+                                    </div>
+                                    
+                                    {settings.tracing && (
+                                        <div className="w-1/4">
+                                            <div className="dotted-trace opacity-40">{item}</div>
+                                        </div>
+                                    )}
+                                    
+                                    <div className="flex-1 grid grid-cols-1 gap-2">
+                                        <div className="writing-line"></div>
+                                        <div className="writing-line"></div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Footer */}
+                        <div className="absolute bottom-10 left-0 right-0 text-center text-[10px] text-slate-400 border-t border-slate-100 pt-4 mx-10">
+                            ಕೃಪೆ: NLG EDUCATIONS - ಭವಿಷ್ಯದ ಕಲಿಕೆಗಾಗಿ | Page 1 of 1
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const Admin = () => {
+                const [newWord, setNewWord] = useState('');
+                const [targetModule, setTargetModule] = useState('2 ಅಕ್ಷರದ ಪದಗಳು');
+
+                const addData = () => {
+                    if(!newWord) return;
+                    setDb({
+                        ...db,
+                        [targetModule]: [...(db[targetModule] || []), newWord]
+                    });
+                    setNewWord('');
+                    alert("ಪದವನ್ನು ಸೇರಿಸಲಾಗಿದೆ!");
+                };
+
+                return (
+                    <div className="max-w-2xl mx-auto p-10 bg-white mt-10 rounded-3xl shadow-lg">
+                        <h2 className="text-2xl font-bold mb-6">ಡಾಟಾಬೇಸ್‌ಗೆ ಹೊಸ ಪದ ಸೇರಿಸಿ</h2>
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block mb-2 font-bold">ಪದ / ಅಕ್ಷರ:</label>
+                                <input value={newWord} onChange={(e) => setNewWord(e.target.value)} className="w-full border-2 p-3 rounded-xl outline-none focus:border-blue-500" placeholder="ಇಲ್ಲಿ ಬರೆಯಿರಿ..." />
+                            </div>
+                            <div>
+                                <label className="block mb-2 font-bold">ಮಾಡ್ಯೂಲ್ ಆಯ್ಕೆ ಮಾಡಿ:</label>
+                                <select value={targetModule} onChange={(e) => setTargetModule(e.target.value)} className="w-full border-2 p-3 rounded-xl">
+                                    {Object.keys(db).map(k => <option key={k} value={k}>{k}</option>)}
+                                </select>
+                            </div>
+                            <button onClick={addData} className="w-full bg-blue-600 text-white p-4 rounded-xl font-bold text-lg">ಸೇವ್ ಮಾಡಿ</button>
+                            <button onClick={() => setView('dashboard')} className="w-full bg-slate-100 p-4 rounded-xl font-bold">ಹಿಂದಕ್ಕೆ ಹೋಗಿ</button>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen">
+                    {view === 'dashboard' && <Dashboard />}
+                    {view === 'preview' && <Preview />}
+                    {view === 'admin' && <Admin />}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
